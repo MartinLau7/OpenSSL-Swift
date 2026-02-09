@@ -17,7 +17,7 @@ public class CMSDataContentInfo: CMSPayload {
     let cms: OpaquePointer
 
     public var asn1Identifier: ObjectIdentifier {
-        return .pkcs7_data
+        .pkcs7_data
     }
 
     init(owning cms: OpaquePointer) {

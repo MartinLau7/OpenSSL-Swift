@@ -5,8 +5,9 @@
 //  Created by 𝗠𝗮𝗿𝘁𝗶𝗻 𝗟𝗮𝘂 on 2025-07-09.
 //
 
-@testable import OpenSSLSwift
 import Testing
+
+@testable import OpenSSLSwift
 
 #if canImport(FoundationEssentials)
     import FoundationEssentials

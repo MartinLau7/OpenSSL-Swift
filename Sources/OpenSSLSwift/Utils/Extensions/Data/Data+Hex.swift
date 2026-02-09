@@ -6,12 +6,13 @@
 
 extension DataProtocol {
     func hexEncodedString(uppercase: Bool = false, separator: String = "") -> String {
-        return map {
+        map {
             if $0 < 16 {
                 return "0" + String($0, radix: 16, uppercase: uppercase)
             } else {
                 return String($0, radix: 16, uppercase: uppercase)
             }
-        }.joined(separator: separator)
+        }
+        .joined(separator: separator)
     }
 }

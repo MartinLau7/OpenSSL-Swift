@@ -34,9 +34,9 @@ extension OCSPError: LocalizedError {
             return "Failed to convert OCSP response."
         case .requestedCertificateNotInResponse:
             return "The requested certificate is not present in the OCSP response."
-        case let .requestError(statusCode):
+        case .requestError(let statusCode):
             return "Failed to make OCSP request with status code: \(statusCode)."
-        case let .responseError(statusCode):
+        case .responseError(let statusCode):
             return "Received OCSP response with error status code: \(statusCode)."
         }
     }

@@ -79,7 +79,7 @@ extension CryptoError: LocalizedError {
         case .outOfMemory:
             "Insufficient memory to continue the execution of the program."
 
-        case let .cryptographicError(ex):
+        case .cryptographicError(let ex):
             ex.reason ?? "Unknown OpenSSL error (code: \(ex.code))"
 
         default:

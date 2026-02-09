@@ -35,9 +35,9 @@ public enum ByteIO {
     }
 }
 
-public extension Data {
-    func withReadOnlyMemoryBIO<ReturnValue>(_ block: (OpaquePointer) throws -> ReturnValue) rethrows -> ReturnValue {
-        return try withUnsafeBytes { pointer in
+extension Data {
+    public func withReadOnlyMemoryBIO<ReturnValue>(_ block: (OpaquePointer) throws -> ReturnValue) rethrows -> ReturnValue {
+        try withUnsafeBytes { pointer in
             let bio = BIO_new_mem_buf(pointer.baseAddress, numericCast(pointer.count))
             guard let bio else { throw ByteIO.ByteIOError.failedToLoadBIO }
             defer { BIO_free(bio) }

@@ -5,8 +5,8 @@
 //  Created by 𝗠𝗮𝗿𝘁𝗶𝗻 𝗟𝗮𝘂 on 2025-06-25.
 //
 
-internal import OpenSSL
 internal import COpenSSL
+internal import OpenSSL
 
 #if canImport(FoundationEssentials)
     import FoundationEssentials
@@ -41,7 +41,7 @@ public final class Pkcs12Store {
     }
 
     public func changePassword(_ oldPassword: String, to newPassword: String) -> Bool {
-        return PKCS12_newpass(p12, oldPassword, newPassword) == 1
+        PKCS12_newpass(p12, oldPassword, newPassword) == 1
     }
 
     public func save(to url: URL) throws {
@@ -67,23 +67,23 @@ public final class Pkcs12Store {
     }
 }
 
-public extension Pkcs12Store {
-    var certificate: Certificate? {
+extension Pkcs12Store {
+    public var certificate: Certificate? {
         guard let x509 else {
             return nil
         }
         return try? Certificate(copying: x509)
     }
 
-    var privateKey: PrivateKey? {
+    public var privateKey: PrivateKey? {
         guard let evpKey else {
             return nil
         }
         return PrivateKey(owning: evpKey)
     }
 
-    func getCertificateChain() throws -> [Certificate] {
-        var items = [Certificate]()
+    public func getCertificateChain() throws -> [Certificate] {
+        var items: [Certificate] = []
         guard let ca else {
             return items
         }
@@ -100,9 +100,9 @@ public extension Pkcs12Store {
 }
 
 /// Pkcs12Store loading extension
-public extension Pkcs12Store {
-    static func load(data content: Data, password: String) throws -> Pkcs12Store {
-        return try content.withUnsafeBytes { buffer in
+extension Pkcs12Store {
+    public static func load(data content: Data, password: String) throws -> Pkcs12Store {
+        try content.withUnsafeBytes { buffer in
             var bufferPtr = buffer.bindMemory(to: UInt8.self).baseAddress
 
             guard let p12 = d2i_PKCS12(nil, &bufferPtr, numericCast(content.count)) else {
@@ -125,7 +125,7 @@ public extension Pkcs12Store {
         }
     }
 
-    static func load(atPath path: String, password: String) throws -> Pkcs12Store {
+    public static func load(atPath path: String, password: String) throws -> Pkcs12Store {
         guard let content = FileManager.default.contents(atPath: path) else {
             throw CocoaError(.coderReadCorrupt)
         }
@@ -133,7 +133,7 @@ public extension Pkcs12Store {
         return try load(data: content, password: password)
     }
 
-    static func load(at url: URL, password: String) throws -> Pkcs12Store {
+    public static func load(at url: URL, password: String) throws -> Pkcs12Store {
         guard let content = try? Data(contentsOf: url) else {
             throw CocoaError(.coderReadCorrupt)
         }

@@ -66,22 +66,22 @@ public final class BigNumber {
     }
 
     public var decimalString: String {
-        return String(validatingCString: BN_bn2dec(bigNum)) ?? ""
+        String(validatingCString: BN_bn2dec(bigNum)) ?? ""
     }
 
     public var hexString: String {
-        return String(validatingCString: BN_bn2hex(bigNum)) ?? ""
+        String(validatingCString: BN_bn2hex(bigNum)) ?? ""
     }
 }
 
-public extension BigNumber {
-    var isZero: Bool {
-        return BN_is_zero(bigNum) == 1
+extension BigNumber {
+    public var isZero: Bool {
+        BN_is_zero(bigNum) == 1
     }
 }
 
 extension BigNumber: CustomStringConvertible {
     public var description: String {
-        return decimalString
+        decimalString
     }
 }

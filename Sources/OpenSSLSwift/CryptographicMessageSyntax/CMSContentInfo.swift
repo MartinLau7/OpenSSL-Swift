@@ -29,16 +29,16 @@ public enum CMSContentInfo {
             return .pkcs7_digestData
         case .encryptedData:
             return .pkcs7_encryptedData
-        case let .unsupportedTypeDecoding(id):
+        case .unsupportedTypeDecoding(let id):
             return id
         }
     }
 
     public var payload: CMSPayload? {
         switch self {
-        case let .data(p):
+        case .data(let p):
             return p
-        case let .signedData(p):
+        case .signedData(let p):
             return p
         case .envelopedData:
             return nil

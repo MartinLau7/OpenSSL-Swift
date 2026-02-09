@@ -31,7 +31,7 @@ extension UnsafePointer where Pointee == ASN1_TIME {
         let second = Int(timeString.dropFirst(12).prefix(2))
 
         guard let y = year, let m = month, let d = day,
-              let h = hour, let min = minute, let s = second
+            let h = hour, let min = minute, let s = second
         else {
             return nil
         }

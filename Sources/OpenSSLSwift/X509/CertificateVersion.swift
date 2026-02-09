@@ -5,9 +5,9 @@
 //  Created by 𝗠𝗮𝗿𝘁𝗶𝗻 𝗟𝗮𝘂 on 2025-06-21.
 //
 
-public extension Certificate {
+extension Certificate {
     /// The X.509 certificate version.
-    struct Version {
+    public struct Version {
         @usableFromInline
         var rawValue: Int
 

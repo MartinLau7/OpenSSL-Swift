@@ -5,8 +5,8 @@
 //  Created by 𝗠𝗮𝗿𝘁𝗶𝗻 𝗟𝗮𝘂 on 2025-06-24.
 //
 
-internal import OpenSSL
 internal import COpenSSL
+internal import OpenSSL
 
 #if canImport(FoundationEssentials)
     import FoundationEssentials
@@ -18,7 +18,7 @@ public class CMSSignedDataContentInfo: CMSPayload {
     let cms: OpaquePointer
 
     public var type: ObjectIdentifier {
-        return .pkcs7_signedData
+        .pkcs7_signedData
     }
 
     init(owning cms: OpaquePointer) {

@@ -1,5 +1,5 @@
-public extension Certificate {
-    enum CertificateError: Error, CustomStringConvertible {
+extension Certificate {
+    public enum CertificateError: Error, CustomStringConvertible {
         case invalidDERData
         case invalidPEMDocument
 

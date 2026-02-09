@@ -1,5 +1,5 @@
-internal import OpenSSL
 internal import COpenSSL
+internal import OpenSSL
 
 #if canImport(FoundationEssentials)
     import FoundationEssentials
@@ -31,7 +31,7 @@ struct OCSPRequest {
         var ocspURL: URL?
         for index in 0 ..< ocspURLCount {
             guard let urlStr = cc_sk_OPENSSL_STRING_value(ocspURLs, numericCast(index)),
-                  let url = String(validatingCString: urlStr).flatMap({ URL(string: $0) })
+                let url = String(validatingCString: urlStr).flatMap({ URL(string: $0) })
             else {
                 continue
             }

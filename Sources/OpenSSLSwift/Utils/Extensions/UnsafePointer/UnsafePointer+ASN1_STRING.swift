@@ -26,7 +26,7 @@ extension UnsafePointer where Pointee == ASN1_GENERALIZEDTIME {
         let second = Int(timeString.dropFirst(12).prefix(2))
 
         guard let y = year, let m = month, let d = day,
-              let h = hour, let min = minute, let s = second
+            let h = hour, let min = minute, let s = second
         else {
             return nil
         }
@@ -46,6 +46,6 @@ extension UnsafePointer where Pointee == ASN1_GENERALIZEDTIME {
 
 extension UnsafeMutablePointer where Pointee == ASN1_GENERALIZEDTIME {
     func asFoundationDate() -> Date? {
-        return UnsafePointer(self).asFoundationDate()
+        UnsafePointer(self).asFoundationDate()
     }
 }

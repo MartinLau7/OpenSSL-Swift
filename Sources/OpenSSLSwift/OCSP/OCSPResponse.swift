@@ -77,13 +77,14 @@ public class OCSPResponse: @unchecked Sendable {
         if let expirationTime = cert.notValidAfter {
             isExpired = Date() > expirationTime
         }
-        ocspStatus = OCSPStatus(certStatus: .init(rawValue: status)!,
-                                reason: reason,
-                                serialNumber: serialNumber,
-                                isExpired: isExpired,
-                                thisUpdate: thisUpdateTime?.asFoundationDate(),
-                                nextUpdate: nextUpdateTime?.asFoundationDate(),
-                                revocationAt: revocationTime?.asFoundationDate())
+        ocspStatus = OCSPStatus(
+            certStatus: .init(rawValue: status)!,
+            reason: reason,
+            serialNumber: serialNumber,
+            isExpired: isExpired,
+            thisUpdate: thisUpdateTime?.asFoundationDate(),
+            nextUpdate: nextUpdateTime?.asFoundationDate(),
+            revocationAt: revocationTime?.asFoundationDate())
     }
 
     /// De-initialize

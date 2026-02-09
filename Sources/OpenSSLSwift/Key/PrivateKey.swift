@@ -5,8 +5,8 @@
 //  Created by 𝗠𝗮𝗿𝘁𝗶𝗻 𝗟𝗮𝘂 on 2025-07-02.
 //
 
-internal import OpenSSL
 internal import COpenSSL
+internal import OpenSSL
 
 #if canImport(FoundationEssentials)
     import FoundationEssentials
@@ -68,29 +68,29 @@ public final class PrivateKey {
     }
 }
 
-public extension PrivateKey {
-    enum PrivateKeyType: Equatable {
+extension PrivateKey {
+    public enum PrivateKeyType: Equatable {
         case rsa
-//        case ecdsa(curve: String?) // 可选曲线名，如 "prime256v1", "secp384r1"
+        //        case ecdsa(curve: String?) // 可选曲线名，如 "prime256v1", "secp384r1"
         case ed25519
         case unknown(Int32)
     }
 
-    var keyType: PrivateKeyType {
+    public var keyType: PrivateKeyType {
         let type = EVP_PKEY_get_id(key)
 
         switch type {
         case EVP_PKEY_RSA:
             return .rsa
-//            case EVP_PKEY_EC:
-//                // 获取 EC 密钥的曲线 OID
-//                var groupName = [CChar](repeating: 0, count: 256)
-//                var nameLen: size_t = 0
-//
-//                let result = EVP_PKEY_get_group_name(key, &groupName, groupName.count, &nameLen)
-//
-//                let curveName = String(cString: groupName)
-//                return .ecdsa(curve: curveName)
+        //            case EVP_PKEY_EC:
+        //                // 获取 EC 密钥的曲线 OID
+        //                var groupName = [CChar](repeating: 0, count: 256)
+        //                var nameLen: size_t = 0
+        //
+        //                let result = EVP_PKEY_get_group_name(key, &groupName, groupName.count, &nameLen)
+        //
+        //                let curveName = String(cString: groupName)
+        //                return .ecdsa(curve: curveName)
         case EVP_PKEY_ED25519:
             return .ed25519
         default:
