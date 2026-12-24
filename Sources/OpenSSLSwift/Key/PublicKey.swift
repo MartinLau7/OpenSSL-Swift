@@ -1,91 +1,131 @@
-// internal import OpenSSL
-// internal import COpenSSL
+//
+//  PublicKey.swift
+//  OpenSSL-Swift
+//
 
-// #if canImport(FoundationEssentials)
-//     import FoundationEssentials
-// #else
-//     import Foundation
-// #endif
+internal import COpenSSL
+internal import OpenSSL
 
-// public struct PublicKey: ~Copyable {
-//     var owned: Bool
-//     let evpKey: OpaquePointer
+#if canImport(FoundationEssentials)
+    import FoundationEssentials
+#else
+    import Foundation
+#endif
 
-//     // public init(pemData _: Data) throws {
-//     //     let bio = BIO_new_mem_buf(pemString, Int32(pemString.utf8.count))
-//     //     defer { BIO_free(bio) }
+/// An OpenSSL `EVP_PKEY` holding only the public half of a key pair.
+///
+/// `EVP_PKEY` uses atomic reference counting in OpenSSL 3 and instances are never
+/// mutated after construction, so a `PublicKey` may be shared across concurrency domains.
+public final class PublicKey: @unchecked Sendable, Equatable, Hashable {
+    let box: EVPKeyBox
 
-//     //     guard let key = PEM_read_bio_PUBKEY(bio, nil, nil, nil) else {
-//     //         throw KeyError.keyLoadFailed(OpenSSLWrapper.getLastError())
-//     //     }
-//     //     evpKey = key
-//     // }
+    init(owning evpKey: OpaquePointer) {
+        box = EVPKeyBox(owning: evpKey)
+    }
 
-//     // public init(derData: Data) throws {
-//     //     let bio = BIO_new_mem_buf(derData.withUnsafeBytes { $0.baseAddress }, Int32(derData.count))
-//     //     defer { BIO_free(bio) }
+    init(copying evpKey: OpaquePointer) throws {
+        box = try EVPKeyBox(copying: evpKey)
+    }
 
-//     //     guard let key = d2i_PUBKEY_bio(bio, nil) else {
-//     //         throw KeyError.keyLoadFailed(OpenSSLWrapper.getLastError())
-//     //     }
-//     //     evpKey = key
-//     // }
+    // MARK: - Decoding
 
-//     public init(owning evpKey: OpaquePointer) {
-//         self.evpKey = evpKey
-//         owned = true
-//     }
+    public static func decode(fromDER data: Data) throws -> Self {
+        guard !data.isEmpty else {
+            throw KeyError.invalidDERData
+        }
+        return try data.withReadOnlyMemoryBIO { bio in
+            guard let key = d2i_PUBKEY_bio(bio, nil) else {
+                throw CryptoError.internalError()
+            }
+            return Self(owning: key)
+        }
+    }
 
-//     public init(borrowing evpKey: OpaquePointer) {
-//         self.evpKey = evpKey
-//         owned = false
-//     }
+    public static func decode(fromPEM data: Data) throws -> Self {
+        guard !data.isEmpty else {
+            throw KeyError.invalidPEMDocument
+        }
+        return try data.withReadOnlyMemoryBIO { bio in
+            guard let key = PEM_read_bio_PUBKEY(bio, nil, nil, nil) else {
+                throw CryptoError.internalError()
+            }
+            return Self(owning: key)
+        }
+    }
 
-//     deinit {
-//         if owned {
-//             EVP_PKEY_free(evpKey)
-//         }
-//     }
+    // MARK: - Properties
 
-//     public func toPEM() throws -> String {
-//         let bio = BIO_new(BIO_s_mem())
-//         defer { BIO_free(bio) }
+    public var keyType: KeyType {
+        KeyType(evpKey: box.key)
+    }
 
-//         guard PEM_write_bio_PUBKEY(bio, evpKey) == 1 else {
-//             guard let error = OpenSSLError.readError() else {
-//                 throw KeyError.exceptionWithMessage("Unknown error")
-//             }
-//             throw KeyError.exception(error)
-//         }
+    public var bitLength: Int {
+        Int(EVP_PKEY_get_bits(box.key))
+    }
 
-//         var ptr: UnsafeMutablePointer<Int8>?
-//         let len = cc_BIO_get_mem_data(bio, &ptr)
+    // MARK: - Export
 
-//         guard let ptr = ptr, len > 0 else {
-//             throw KeyError.keyExportFailed("No data in BIO")
-//         }
+    /// Exports the key in PEM format (SubjectPublicKeyInfo).
+    public func pemString() throws -> String {
+        let data = try KeyIO.export { PEM_write_bio_PUBKEY($0, box.key) }
+        return String(decoding: data, as: UTF8.self)
+    }
 
-//         return String(cString: ptr)
-//     }
+    /// Exports the key in DER format (SubjectPublicKeyInfo).
+    public func derBytes() throws -> Data {
+        try KeyIO.export { i2d_PUBKEY_bio($0, box.key) }
+    }
 
-//     // public func toDER() throws -> Data {
-//     //     let bio = BIO_new(BIO_s_mem())
-//     //     defer { BIO_free(bio) }
+    // MARK: - Verification
 
-//     //     guard i2d_PUBKEY_bio(bio, evpKey) == 1 else {
-//     //         guard let error = OpenSSLError.readError() else {
-//     //             throw KeyError.exceptionWithMessage("Unknown error")
-//     //         }
-//     //         throw KeyError.exception(error)
-//     //     }
+    /// Verifies a signature over `data`.
+    ///
+    /// - Parameters:
+    ///   - signature: The signature bytes to verify.
+    ///   - data: The original message.
+    ///   - digest: Digest used when signing; ignored for pure EdDSA keys (`Ed25519` / `Ed448`).
+    /// - Returns: `true` when the signature is valid; `false` when it does not match.
+    public func verify(
+        signature: Data,
+        for data: Data,
+        digest: DigestAlgorithm? = .sha256
+    ) throws -> Bool {
+        guard keyType.supportsSigning else {
+            throw KeyError.unsupportedOperation
+        }
+        guard keyType.isPureEdDSA || digest != nil else {
+            throw KeyError.unsupportedOperation
+        }
+        let mdName: String? = keyType.isPureEdDSA ? nil : digest?.rawValue
 
-//     //     var ptr: UnsafeMutablePointer<UInt8>?
-//     //     let len = c_BIO_get_mem_data(bio, &ptr)
+        guard let ctx = EVP_MD_CTX_new() else {
+            throw CryptoError.internalError()
+        }
+        defer { EVP_MD_CTX_free(ctx) }
 
-//     //     guard let ptr = ptr, len > 0 else {
-//     //         throw KeyError.keyExportFailed("No data in BIO")
-//     //     }
+        let initialized = KeyIO.withOptionalCString(mdName) { mdPtr in
+            EVP_DigestVerifyInit_ex(ctx, nil, mdPtr, nil, nil, box.key, nil) == 1
+        }
+        guard initialized else {
+            throw CryptoError.internalError()
+        }
 
-//     //     return Data(bytes: ptr, count: Int(len))
-//     // }
-// }
+        return signature.withUnsafeBytes { sigRaw in
+            data.withUnsafeBytes { dataRaw in
+                EVP_DigestVerify(ctx, sigRaw.baseAddress, sigRaw.count, dataRaw.baseAddress, dataRaw.count)
+            }
+        } == 1
+    }
+}
+
+// MARK: - Equatable & Hashable
+
+extension PublicKey {
+    public static func == (lhs: PublicKey, rhs: PublicKey) -> Bool {
+        EVP_PKEY_eq(lhs.box.key, rhs.box.key) == 1
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        KeyIO.hash(into: &hasher, of: box.key)
+    }
+}
