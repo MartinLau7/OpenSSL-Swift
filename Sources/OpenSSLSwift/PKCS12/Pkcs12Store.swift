@@ -6,7 +6,6 @@
 //
 
 internal import COpenSSL
-internal import OpenSSL
 
 #if canImport(FoundationEssentials)
     import FoundationEssentials
@@ -45,7 +44,9 @@ public final class Pkcs12Store {
     }
 
     public func save(to url: URL) throws {
-        let out = BIO_new_file(url.path, "wb")
+        guard let out = BIO_new_file(url.path, "wb") else {
+            throw Pkcs12Error.parseError(error: "Failed to open file for writing: \(url.path)")
+        }
         defer {
             BIO_free(out)
         }
@@ -62,7 +63,7 @@ public final class Pkcs12Store {
     }
 
     public func save(toPath path: String) throws {
-        let saveURL = URL(filePath: path)
+        let saveURL = URL(fileURLWithPath: path)
         try save(to: saveURL)
     }
 }
@@ -79,7 +80,8 @@ extension Pkcs12Store {
         guard let evpKey else {
             return nil
         }
-        return PrivateKey(owning: evpKey)
+        // Pkcs12Store.deinit also frees evpKey; hand out a retained reference instead.
+        return try? PrivateKey(copying: evpKey)
     }
 
     public func getCertificateChain() throws -> [Certificate] {
@@ -112,6 +114,18 @@ extension Pkcs12Store {
             var x509: OpaquePointer?
             var ca: OpaquePointer?
             guard PKCS12_parse(p12, password, &evpKey, &x509, &ca) == 1 else {
+                // OpenSSL may still populate outputs before failing; release everything.
+                if let ca {
+                    cc_sk_X509_pop_free(ca)
+                }
+                if let evpKey {
+                    EVP_PKEY_free(evpKey)
+                }
+                if let x509 {
+                    X509_free(x509)
+                }
+                PKCS12_free(p12)
+
                 var errorMessage = "Undefined error"
                 let errCode = ERR_get_error()
                 if errCode != 0 {

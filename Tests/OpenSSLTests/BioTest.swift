@@ -58,6 +58,4 @@ final class BIOTests {
         //        2022-09-06 09:46:33 +0000
         print("isSelfSigned: \(ca.isSelfSigned)")
     }
-
-    private func ss() {}
 }

@@ -25,19 +25,25 @@ public final class BigNumber {
     }
 
     public init(_ decimal: String) throws {
-        var bigNum = BN_new()
-        guard BN_dec2bn(&bigNum, decimal) == 1 else {
+        var bn: OpaquePointer? = BN_new()
+        guard BN_dec2bn(&bn, decimal) > 0, let bn else {
+            if let bn {
+                BN_free(bn)
+            }
             throw CryptoError.internalError()
         }
-        self.bigNum = bigNum!
+        bigNum = bn
     }
 
     public init(hex: String) throws {
-        var bigNum = BN_new()
-        guard BN_hex2bn(&bigNum, hex) == 1 else {
+        var bn: OpaquePointer? = BN_new()
+        guard BN_hex2bn(&bn, hex) > 0, let bn else {
+            if let bn {
+                BN_free(bn)
+            }
             throw CryptoError.internalError()
         }
-        self.bigNum = bigNum!
+        bigNum = bn
     }
 
     deinit {
@@ -66,11 +72,15 @@ public final class BigNumber {
     }
 
     public var decimalString: String {
-        String(validatingCString: BN_bn2dec(bigNum)) ?? ""
+        guard let pointer = BN_bn2dec(bigNum) else { return "" }
+        defer { cc_OPENSSL_free(pointer) }
+        return String(cString: pointer)
     }
 
     public var hexString: String {
-        String(validatingCString: BN_bn2hex(bigNum)) ?? ""
+        guard let pointer = BN_bn2hex(bigNum) else { return "" }
+        defer { cc_OPENSSL_free(pointer) }
+        return String(cString: pointer)
     }
 }
 

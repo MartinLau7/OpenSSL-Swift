@@ -22,7 +22,17 @@ public actor OpenSSLInitializer {
 
     private init() {}
 
-    public func loadAllProvider() throws {
+    /// Loads OpenSSL providers once for the lifetime of the process.
+    ///
+    /// This call is idempotent. Providers intentionally remain loaded until process exit;
+    /// OpenSSL releases them automatically via its `atexit` handler (`OPENSSL_cleanup()`).
+    /// Explicitly unloading the `default` provider is unsafe because OpenSSL never
+    /// auto-loads it again after an explicit unload.
+    ///
+    /// - Parameter includeLegacyProvider: When `true`, also loads the `legacy` provider,
+    ///   enabling weak algorithms such as MD4, RC4 and DES (needed by some legacy PKCS#12 files).
+    ///   Disabled by default.
+    public func loadAllProvider(includeLegacyProvider: Bool = false) throws {
         guard !initialized else {
             return
         }
@@ -35,32 +45,17 @@ public actor OpenSSLInitializer {
             throw CryptoError.internalError()
         }
 
-        // load legacy provider
-        guard let legacyProv = OSSL_PROVIDER_load(nil, "legacy") else {
-            throw CryptoError.internalError()
+        var legacyProv: OpaquePointer?
+        if includeLegacyProvider {
+            guard let loaded = OSSL_PROVIDER_load(nil, "legacy") else {
+                OSSL_PROVIDER_unload(defaultProv)
+                throw CryptoError.internalError()
+            }
+            legacyProv = loaded
         }
 
         defaultProvider = defaultProv
         legacyProvider = legacyProv
         initialized = true
-    }
-
-    public func unloadAllProvider() throws {
-        if let legacyProv = legacyProvider {
-            OSSL_PROVIDER_unload(legacyProv)
-            legacyProvider = nil
-        }
-
-        if let defaultProv = defaultProvider {
-            OSSL_PROVIDER_unload(defaultProv)
-            defaultProvider = nil
-        }
-    }
-
-    /// 清除載入的 providers，通常用於應用結束時
-    public func cleanup() throws {
-        try unloadAllProvider()
-
-        initialized = false
     }
 }

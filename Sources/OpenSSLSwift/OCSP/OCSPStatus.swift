@@ -12,16 +12,16 @@ public struct OCSPStatus: Codable {
         //        case requestedCertificateNotInResponse = 99
     }
 
-    var certStatus: CertState
-    var reason: Int32
-    var serialNumber: String
+    public var certStatus: CertState
+    public var reason: Int32
+    public var serialNumber: String
 
-    var isExpired = false
-    var thisUpdateDate: Date?
-    var nextUpdateDate: Date?
-    var revocationDate: Date?
+    public var isExpired = false
+    public var thisUpdateDate: Date?
+    public var nextUpdateDate: Date?
+    public var revocationDate: Date?
 
-    init(certStatus: CertState, reason: Int32, serialNumber: String = "", isExpired: Bool = false, thisUpdate: Date? = nil, nextUpdate: Date? = nil, revocationAt: Date? = nil) {
+    public init(certStatus: CertState, reason: Int32, serialNumber: String = "", isExpired: Bool = false, thisUpdate: Date? = nil, nextUpdate: Date? = nil, revocationAt: Date? = nil) {
         self.certStatus = certStatus
         self.serialNumber = serialNumber
         self.reason = reason

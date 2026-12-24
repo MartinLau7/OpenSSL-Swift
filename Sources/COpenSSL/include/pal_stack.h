@@ -1,3 +1,4 @@
+#include <openssl/types.h>
 #include <openssl/safestack.h>
 #include <openssl/x509.h>
 
@@ -19,6 +20,6 @@ void cc_sk_X509_free(STACK_OF(X509) * stack);
 
 void cc_sk_X509_pop_free(STACK_OF(X509) * stack);
 
-int cc_sk_X509_num (STACK_OF(X509) * stack);
+int cc_sk_X509_num(STACK_OF(X509) * stack);
 
-X509 * cc_sk_X509_value(STACK_OF(X509) * stack, int idx);
+X509 *cc_sk_X509_value(STACK_OF(X509) * stack, int idx);

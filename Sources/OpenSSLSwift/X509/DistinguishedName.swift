@@ -30,7 +30,7 @@ public struct DistinguishedName: CustomStringConvertible {
         if attributes.isEmpty {
             guard let name = X509_NAME_oneline(x509Name, nil, 0) else { return "" }
             defer {
-                free(name)
+                cc_OPENSSL_free(UnsafeMutableRawPointer(name))
             }
             return String(cString: name)
         }
@@ -66,9 +66,14 @@ public struct DistinguishedName: CustomStringConvertible {
             var encodedName: UnsafeMutablePointer<UInt8>? = nil
             let stringLength = ASN1_STRING_to_UTF8(&encodedName, asn1String)
             defer {
-                encodedName?.deallocate()
+                if let encodedName {
+                    cc_OPENSSL_free(UnsafeMutableRawPointer(encodedName))
+                }
             }
-            let entryNameValue = String(bytes: UnsafeBufferPointer(start: encodedName, count: numericCast(stringLength)), encoding: .utf8) ?? ""
+            guard stringLength >= 0, let encodedName else {
+                continue
+            }
+            let entryNameValue = String(bytes: UnsafeBufferPointer(start: encodedName, count: Int(stringLength)), encoding: .utf8) ?? ""
             attributes.append(RelativeDistinguishedName(type: ObjectIdentifier(rawValue: oidRawValue), value: entryNameValue))
         }
         x509Name = name

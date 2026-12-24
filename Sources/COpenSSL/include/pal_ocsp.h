@@ -1,3 +1,4 @@
+#include <openssl/types.h>
 #include <openssl/ocsp.h>
 
 int cc_i2d_OCSP_REQUEST_bio(BIO *out, OCSP_REQUEST *req);

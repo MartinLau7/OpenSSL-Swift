@@ -29,20 +29,33 @@ public class CMSSignedDataContentInfo: CMSPayload {
         CMS_ContentInfo_free(cms)
     }
 
-    public func readPayload() throws -> Data {
-        //        guard let contentPtr = CMS_get0_content(cms).pointee else {
-        //            throw CryptoError.internalError()
-        //        }
-        //        return Data(bytesNoCopy: UnsafeMutableRawPointer(contentPtr.pointee.data), count: numericCast(contentPtr.pointee.length), deallocator: .none)
+    /// Verifies the CMS signature and validates the signer certificate chain against `trustStore`,
+    /// then returns the signed payload.
+    public func readPayload(trustStore: CertificateTrustStore) throws -> Data {
+        try verifyAndReadPayload(store: trustStore.store, verifySignerCertificate: true)
+    }
 
-        let out = BIO_new(BIO_s_mem())
+    /// Verifies only the CMS signature integrity, without validating the signer certificate chain.
+    ///
+    /// This does not establish signer authenticity: a self-signed signer can pass this check.
+    /// Use `readPayload(trustStore:)` whenever signer identity or trust chaining matters.
+    public func readPayload() throws -> Data {
+        try verifyAndReadPayload(store: nil, verifySignerCertificate: false)
+    }
+
+    private func verifyAndReadPayload(store: OpaquePointer?, verifySignerCertificate: Bool) throws -> Data {
+        guard let out = BIO_new(BIO_s_mem()) else {
+            throw CryptoError.internalError()
+        }
         defer {
             BIO_free(out)
         }
-        let flags: UInt32 = numericCast(CMS_NO_SIGNER_CERT_VERIFY | CMS_BINARY)
-        let success = CMS_verify(cms, nil, nil, nil, out, flags)
-        guard success == 1 else {
-            throw CryptoError.internalError()
+        var flags: UInt32 = numericCast(CMS_BINARY)
+        if !verifySignerCertificate {
+            flags |= numericCast(CMS_NO_SIGNER_CERT_VERIFY)
+        }
+        guard CMS_verify(cms, nil, store, nil, out, flags) == 1 else {
+            throw CMSError.verificationFailed
         }
         var dataPtr: UnsafeMutablePointer<CChar>?
         let length = cc_BIO_get_mem_data(out, &dataPtr)

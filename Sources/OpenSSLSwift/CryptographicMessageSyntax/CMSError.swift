@@ -5,4 +5,5 @@ public enum CMSError: Error {
     case failedToDetermineType
     case operationNotImplemented
     case unexpectedCMSType
+    case verificationFailed
 }

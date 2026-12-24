@@ -51,16 +51,10 @@ public final class PrivateKey {
         }
 
         return try data.withReadOnlyMemoryBIO { bio in
-            var passphrasePtr: UnsafeMutableRawPointer? = nil
-            defer {
-                passphrasePtr?.deallocate()
-            }
-            if let passphrase {
-                let data = Data(passphrase.utf8)
-                passphrasePtr = UnsafeMutableRawPointer.allocate(byteCount: data.count, alignment: 1)
-                data.copyBytes(to: passphrasePtr!.assumingMemoryBound(to: UInt8.self), count: data.count)
-            }
-            guard let key = PEM_read_bio_PrivateKey(bio, nil, nil, passphrasePtr) else {
+            // PEM_def_callback() calls strlen(userdata), so the passphrase must be NUL-terminated.
+            guard let key = passphrase?.withCString({ cString in
+                PEM_read_bio_PrivateKey(bio, nil, nil, UnsafeMutableRawPointer(mutating: cString))
+            }) ?? PEM_read_bio_PrivateKey(bio, nil, nil, nil) else {
                 throw CryptoError.internalError()
             }
             return Self(owning: key)

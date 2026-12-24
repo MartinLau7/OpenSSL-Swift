@@ -21,8 +21,8 @@ struct OCSPRequest {
     let requestDER: Data
 
     init(certificate: Certificate, issuer: Certificate) throws {
-        let ocspURLs = X509_get1_ocsp(issuer.x509)
-        defer { OPENSSL_sk_free(ocspURLs) }
+        let ocspURLs = X509_get1_ocsp(certificate.x509)
+        defer { X509_email_free(ocspURLs) }
 
         let ocspURLCount = cc_sk_OPENSSL_STRING_num(ocspURLs)
         guard ocspURLCount >= 1 else {
@@ -43,17 +43,22 @@ struct OCSPRequest {
 
         // Construct the OCSP request
         let digest = EVP_sha1()
-        let certid = OCSP_cert_to_id(digest, certificate.x509, issuer.x509)
-        let request = OCSP_REQUEST_new()
-        defer { OCSP_REQUEST_free(request) }
-
-        guard OCSP_request_add0_id(request, certid) != nil else {
+        guard let certid = OCSP_cert_to_id(digest, certificate.x509, issuer.x509),
+            let request = OCSP_REQUEST_new(),
+            let bio = BIO_new(BIO_s_mem())
+        else {
             throw OCSPRequestError.failedToGenerateRequest
         }
+        defer {
+            OCSP_REQUEST_free(request)
+            BIO_free(bio)
+        }
 
-        // Write the request binary to memory bio
-        let bio = BIO_new(BIO_s_mem())
-        defer { BIO_free(bio) }
+        // On success, OCSP_request_add0_id transfers ownership of certid to request.
+        guard OCSP_request_add0_id(request, certid) != nil else {
+            OCSP_CERTID_free(certid)
+            throw OCSPRequestError.failedToGenerateRequest
+        }
 
         guard cc_i2d_OCSP_REQUEST_bio(bio, request) > 0 else {
             throw OCSPRequestError.failedToGenerateRequest

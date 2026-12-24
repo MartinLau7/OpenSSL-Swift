@@ -1,3 +1,4 @@
+#include <openssl/types.h>
 #include <openssl/bio.h>
 
 long cc_BIO_get_mem_data(BIO *bp, char **buf);

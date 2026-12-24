@@ -64,6 +64,13 @@ public enum CMSContentInfo {
             return rawCMS
         }
 
+        var ownershipTransferred = false
+        defer {
+            if !ownershipTransferred {
+                CMS_ContentInfo_free(cms)
+            }
+        }
+
         guard let asn1Object = CMS_get0_type(cms) else {
             throw CryptoError.internalError()
         }
@@ -71,8 +78,10 @@ public enum CMSContentInfo {
 
         switch objectIdentifier {
         case .pkcs7_data:
+            ownershipTransferred = true
             return .data(CMSDataContentInfo(owning: cms))
         case .pkcs7_signedData:
+            ownershipTransferred = true
             return .signedData(CMSSignedDataContentInfo(owning: cms))
         default:
             return .unsupportedTypeDecoding(objectIdentifier)

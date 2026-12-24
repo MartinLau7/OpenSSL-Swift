@@ -4,7 +4,7 @@
     import Foundation
 #endif
 
-public enum OCSPError: Error {
+public enum OCSPError: Error, Equatable {
     case badURL
     case badResponse
     case unSupportsOCSP
@@ -12,6 +12,8 @@ public enum OCSPError: Error {
     case trustSetupFailure
     case responseConversionFailure
     case requestedCertificateNotInResponse
+    case responseSignatureVerificationFailed
+    case invalidResponseValidity
 
     case requestError(statusCode: Int)
     case responseError(statusCode: Int32)
@@ -34,6 +36,10 @@ extension OCSPError: LocalizedError {
             return "Failed to convert OCSP response."
         case .requestedCertificateNotInResponse:
             return "The requested certificate is not present in the OCSP response."
+        case .responseSignatureVerificationFailed:
+            return "Failed to verify the OCSP response signature."
+        case .invalidResponseValidity:
+            return "The OCSP response thisUpdate/nextUpdate validity check failed."
         case .requestError(let statusCode):
             return "Failed to make OCSP request with status code: \(statusCode)."
         case .responseError(let statusCode):

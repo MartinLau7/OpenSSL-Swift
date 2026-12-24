@@ -1,4 +1,5 @@
 internal import COpenSSL
+internal import OpenSSL
 
 #if canImport(FoundationEssentials)
     import FoundationEssentials
@@ -34,28 +35,40 @@ public class OCSPResponse: @unchecked Sendable {
     ///
     /// - Parameter derRepresentation: raw DER bytes
     /// - Throws:  `OCSPResponseError` when the response could not be initialized
-    init(der: Data, cert: Certificate, issuer: Certificate) throws {
-        ocspResp = try der.withUnsafeBytes { buffer in
+    init(der: Data, cert: Certificate, issuer: Certificate, trustStore: CertificateTrustStore? = nil) throws {
+        let resp = try der.withUnsafeBytes { buffer -> OpaquePointer in
             var bytesPtr = buffer.bindMemory(to: UInt8.self).baseAddress
             guard let raw = d2i_OCSP_RESPONSE(nil, &bytesPtr, buffer.count) else {
                 throw OCSPError.responseConversionFailure
             }
             return raw
         }
-
-        if let respStatus = OCSPResponseStatus(rawValue: OCSP_response_status(ocspResp)) {
-            responseStatus = respStatus
-        } else {
-            responseStatus = .internalError
+        var ownershipTransferred = false
+        defer {
+            if !ownershipTransferred {
+                OCSP_RESPONSE_free(resp)
+            }
         }
 
-        let certId: OpaquePointer = OCSP_cert_to_id(EVP_sha1(), cert.x509, issuer.x509)
+        let respStatus: OCSPResponseStatus = OCSPResponseStatus(rawValue: OCSP_response_status(resp)) ?? .internalError
+
+        guard let certId = OCSP_cert_to_id(EVP_sha1(), cert.x509, issuer.x509) else {
+            throw OCSPError.responseConversionFailure
+        }
         defer {
             OCSP_CERTID_free(certId)
         }
-        let basic = OCSP_response_get1_basic(ocspResp)
+        guard let basic = OCSP_response_get1_basic(resp) else {
+            throw OCSPResponseError.responseTypeWasNotOCSPBasic
+        }
         defer {
             OCSP_BASICRESP_free(basic)
+        }
+
+        if let trustStore {
+            guard OCSP_basic_verify(basic, nil, trustStore.store, 0) == 1 else {
+                throw OCSPError.responseSignatureVerificationFailed
+            }
         }
 
         var status: CInt = -1
@@ -67,24 +80,32 @@ public class OCSPResponse: @unchecked Sendable {
         guard OCSP_resp_find_status(basic, certId, &status, &reason, &revocationTime, &thisUpdateTime, &nextUpdateTime) == 1 else {
             throw OCSPError.requestedCertificateNotInResponse
         }
+        guard let thisUpdateTime,
+            OCSP_check_validity(thisUpdateTime, nextUpdateTime, 300, -1) == 1
+        else {
+            throw OCSPError.invalidResponseValidity
+        }
+
         let serialNumber = try Self.withSerialNumber(from: certId) { bigNum in
-            if let hex = BN_bn2hex(bigNum) {
-                return String(cString: hex)
-            }
-            return ""
+            guard let hex = BN_bn2hex(bigNum) else { return "" }
+            defer { cc_OPENSSL_free(UnsafeMutableRawPointer(hex)) }
+            return String(cString: hex)
         }
         var isExpired = false
         if let expirationTime = cert.notValidAfter {
             isExpired = Date() > expirationTime
         }
+        ocspResp = resp
+        responseStatus = respStatus
         ocspStatus = OCSPStatus(
-            certStatus: .init(rawValue: status)!,
+            certStatus: .init(rawValue: status) ?? .unknown,
             reason: reason,
             serialNumber: serialNumber,
             isExpired: isExpired,
-            thisUpdate: thisUpdateTime?.asFoundationDate(),
+            thisUpdate: thisUpdateTime.asFoundationDate(),
             nextUpdate: nextUpdateTime?.asFoundationDate(),
             revocationAt: revocationTime?.asFoundationDate())
+        ownershipTransferred = true
     }
 
     /// De-initialize

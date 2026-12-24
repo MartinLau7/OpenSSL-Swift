@@ -1,21 +1,15 @@
-// swift-tools-version:6.0
+// swift-tools-version:6.3
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 
 import PackageDescription
 
-#if arch(aarch64) || arch(arm64)
-    let targetTriple = "aarch64-linux-gnu"
-#else
-    let targetTriple = "x86_64-linux-gnu"
-#endif
-
 let package = Package(
     name: "OpenSSL-Swift",
     platforms: [
-        .iOS(.v17),
-        .macOS(.v14),
-        .watchOS(.v10),
-        .tvOS(.v17)
+        .iOS(.v13),
+        .macOS(.v10_15),
+        .tvOS(.v13),
+        .watchOS(.v6)
     ],
     products: [
         // Products define the executables and libraries a package produces, and make them visible to other packages.
@@ -33,7 +27,7 @@ let package = Package(
         )
     ],
     dependencies: [
-        .package(url: "https://github.com/apple/swift-log.git", from: "1.6.3")
+        .package(url: "https://github.com/apple/swift-log.git", from: "1.18.0")
     ],
     targets: .collection([
         // Targets are the basic building blocks of a package. A target can define a module or a test suite.
@@ -67,31 +61,18 @@ let package = Package(
         .productItem(
             .binaryTarget(
                 name: "OpenSSL",
-                url: "https://github.com/krzyzanowskim/OpenSSL/releases/download/3.3.3001/OpenSSL.xcframework.zip",
-                checksum: "bd02bfeb7a01b63a5b210e3327b7eac3887badb73137f3ddc37de504e6555cfb"
+                url: "https://github.com/MartinLau7/OpenSSL-SPM/releases/download/3.6.5001/OpenSSL.xcframework.zip",
+                checksum: "f50188506490c643715489217d32e458d06cee5579399ff616f0ce2038169fea"
             ),
             when: [.macOS, .iOS, .tvOS, .watchOS]
         ),
-        .productItems(
-            [
-                .target(
-                    name: "OpenSSL",
-                    path: "Sources/OpenSSL",
-                    publicHeadersPath: ".",
-                    cSettings: [
-                        .unsafeFlags(["-I/usr/include/openssl"])
-                    ],
-                    linkerSettings: [
-                        .unsafeFlags([
-                            "-Xlinker", "--whole-archive",
-                            "-Xlinker", "/usr/lib/\(targetTriple)/libcrypto.a",
-                            "-Xlinker", "/usr/lib/\(targetTriple)/libssl.a",
-                            "-Xlinker", "--no-whole-archive"
-                        ])
-                    ]
-                )
-            ],
-            when: [.linux]
+        .productItem(
+            .binaryTarget(
+                name: "OpenSSL",
+                url: "https://github.com/MartinLau7/OpenSSL-SPM/releases/download/3.6.5001/OpenSSL.artifactbundle.zip",
+                checksum: "717af09bd51140981fa7a1ac1d7c5ac8425ded03dacdfa7bd8066a7492d3f3bb"
+            ),
+            when: [.linux, .windows]
         )
     ])
 )
